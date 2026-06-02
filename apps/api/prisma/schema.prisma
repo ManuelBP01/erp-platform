@@ -1,0 +1,630 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id       String  @id @default(cuid())
+  name     String
+  ruc      String? @unique
+  email    String?
+  phone    String?
+  address  String?
+  logo     String?
+  currency String  @default("PEN")
+  timezone String  @default("America/Lima")
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users              User[]
+  roles              Role[]
+  branches           Branch[]
+  categories         Category[]
+  products           Product[]
+  warehouses         Warehouse[]
+  inventoryMovements InventoryMovement[]
+  suppliers          Supplier[]
+  customers          Customer[]
+  purchases          Purchase[]
+  sales              Sale[]
+  transfers          Transfer[]
+  cashRegisters      CashRegister[]
+  payments           Payment[]
+  documentSeries     DocumentSeries[]
+  saleDocuments      SaleDocument[]
+  accountsReceivable AccountReceivable[]
+}
+
+model Branch {
+  id       String  @id @default(cuid())
+  name     String
+  address  String?
+  phone    String?
+  isActive Boolean @default(true)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  warehouses Warehouse[]
+}
+
+model User {
+  id String @id @default(cuid())
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  firstName String
+  lastName  String
+
+  email    String @unique
+  password String
+
+  isActive Boolean @default(true)
+
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  userRoles           UserRole[]
+  inventoryMovements  InventoryMovement[]
+  openedCashRegisters CashRegister[]      @relation("CashRegisterOpenedBy")
+
+  closedCashRegisters CashRegister[] @relation("CashRegisterClosedBy")
+
+  cashMovements CashMovement[]
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  companyId   String
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, companyId])
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  rolePermissions RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserRole {
+  id String @id @default(cuid())
+
+  userId String
+  roleId String
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id String @id @default(cuid())
+
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([roleId, permissionId])
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  sku         String?
+  barcode     String?
+
+  price Float
+  cost  Float
+
+  stock Float @default(0)
+
+  isActive Boolean @default(true)
+
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id])
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  movementItems InventoryMovementItem[]
+  purchaseItems PurchaseItem[]
+  stocks        Stock[]
+  saleItems     SaleItem[]
+  transferItems TransferItem[]
+}
+
+enum InventoryMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model Warehouse {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements InventoryMovement[]
+  stocks    Stock[]
+  purchases Purchase[]
+
+  transfersFrom Transfer[] @relation("TransferFromWarehouse")
+
+  transfersTo Transfer[] @relation("TransferToWarehouse")
+  sales       Sale[]
+
+  cashRegisters CashRegister[]
+
+  @@map("warehouses")
+}
+
+model Stock {
+  id String @id @default(cuid())
+
+  productId   String
+  warehouseId String
+
+  quantity Float @default(0)
+
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, warehouseId])
+  @@map("stocks")
+}
+
+model InventoryMovement {
+  id   String                @id @default(cuid())
+  type InventoryMovementType
+
+  notes String?
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items InventoryMovementItem[]
+
+  @@map("inventory_movements")
+}
+
+model InventoryMovementItem {
+  id String @id @default(cuid())
+
+  movementId String
+  movement   InventoryMovement @relation(fields: [movementId], references: [id])
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Float
+
+  createdAt DateTime @default(now())
+
+  @@map("inventory_movement_items")
+}
+
+model Supplier {
+  id String @id @default(cuid())
+
+  name        String
+  ruc         String?
+  email       String?
+  phone       String?
+  address     String?
+  contactName String?
+
+  isActive Boolean @default(true)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  purchases Purchase[]
+}
+
+model Customer {
+  id String @id @default(cuid())
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  documentType   String?
+  documentNumber String?
+
+  firstName String
+  lastName  String?
+
+  email String?
+  phone String?
+
+  address String?
+
+  creditLimit Float @default(0)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sales     Sale[]
+  accountsReceivable AccountReceivable[]
+
+  @@map("customers")
+}
+
+model Purchase {
+  id             String @id @default(cuid())
+  purchaseNumber String @unique
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  total Float
+
+  status PurchaseStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items    PurchaseItem[]
+  payments Payment[]
+}
+
+model PurchaseItem {
+  id String @id @default(cuid())
+
+  purchaseId String
+  purchase   Purchase @relation(fields: [purchaseId], references: [id])
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Float
+
+  cost Float
+
+  tax Float @default(0)
+
+  subtotal Float
+}
+
+enum PurchaseStatus {
+  PENDING
+  RECEIVED
+  CANCELLED
+}
+
+model Sale {
+  id         String @id @default(cuid())
+  saleNumber String @unique
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  total Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items    SaleItem[]
+  payments Payment[]
+  document SaleDocument?
+  accountReceivable AccountReceivable?
+}
+
+model SaleItem {
+  id String @id @default(cuid())
+
+  saleId String
+  sale   Sale   @relation(fields: [saleId], references: [id])
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Float
+
+  price Float
+
+  subtotal Float
+}
+
+enum TransferStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+model Transfer {
+  id String @id @default(cuid())
+
+  transferNumber String @unique
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  fromWarehouseId String
+  fromWarehouse   Warehouse @relation("TransferFromWarehouse", fields: [fromWarehouseId], references: [id])
+
+  toWarehouseId String
+  toWarehouse   Warehouse @relation("TransferToWarehouse", fields: [toWarehouseId], references: [id])
+
+  status TransferStatus @default(PENDING)
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items TransferItem[]
+}
+
+model TransferItem {
+  id String @id @default(cuid())
+
+  transferId String
+  transfer   Transfer @relation(fields: [transferId], references: [id])
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Float
+
+  createdAt DateTime @default(now())
+}
+
+enum CashRegisterStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  INCOME
+  EXPENSE
+}
+
+model CashRegister {
+  id String @id @default(cuid())
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  warehouseId String?
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
+
+  openedById String
+  openedBy   User   @relation("CashRegisterOpenedBy", fields: [openedById], references: [id])
+
+  closedById String?
+  closedBy   User?   @relation("CashRegisterClosedBy", fields: [closedById], references: [id])
+
+  openingAmount Float  @default(0)
+  closingAmount Float?
+
+  status CashRegisterStatus @default(OPEN)
+
+  openedAt DateTime  @default(now())
+  closedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements CashMovement[]
+
+  @@map("cash_registers")
+}
+
+model CashMovement {
+  id String @id @default(cuid())
+
+  registerId String
+  register   CashRegister @relation(fields: [registerId], references: [id])
+
+  type CashMovementType
+
+  amount Float
+
+  description String?
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@map("cash_movements")
+}
+
+enum PaymentType {
+  SALE
+  PURCHASE
+}
+
+model Payment {
+  id String @id @default(cuid())
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  saleId String?
+  sale   Sale?   @relation(fields: [saleId], references: [id])
+
+  purchaseId String?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+
+  amount Float
+
+  type PaymentType
+
+  notes String?
+
+  createdAt DateTime @default(now())
+}
+
+model DocumentSeries {
+  id String @id @default(cuid())
+
+  companyId String
+  company Company @relation(fields: [companyId], references: [id])
+
+  name String
+
+  documentType SaleDocumentType
+
+  prefix String
+
+  currentNumber Int @default(0)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("document_series")
+  saleDocuments SaleDocument[]
+}
+
+enum SaleDocumentType {
+  INVOICE
+  RECEIPT
+}
+
+model SaleDocument {
+  id String @id @default(cuid())
+
+  companyId String
+  company Company @relation(fields: [companyId], references: [id])
+
+  saleId String @unique
+  sale Sale @relation(fields: [saleId], references: [id])
+
+  seriesId String
+  series DocumentSeries @relation(fields: [seriesId], references: [id])
+
+  documentType SaleDocumentType
+
+  documentNumber String @unique
+
+  subtotal Float
+  tax Float
+  total Float
+
+  createdAt DateTime @default(now())
+
+  @@map("sale_documents")
+}
+
+model AccountReceivable {
+  id String @id @default(cuid())
+
+  companyId String
+  company Company @relation(fields: [companyId], references: [id])
+
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  saleId String @unique
+  sale Sale @relation(fields: [saleId], references: [id])
+
+  totalAmount Float
+
+  paidAmount Float @default(0)
+
+  balance Float
+
+  dueDate DateTime?
+
+  status AccountReceivableStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("accounts_receivable")
+}
+
+enum AccountReceivableStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+

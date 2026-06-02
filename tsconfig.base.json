@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+
+    "strict": true,
+
+    "resolveJsonModule": true,
+    "allowJs": false,
+
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+
+    "jsx": "react-jsx",
+
+    "noEmit": true,
+
+    "baseUrl": ".",
+
+    "paths": {
+      "@repo/ui/*": ["packages/ui/src/*"],
+      "@repo/shared/*": ["packages/shared/*"],
+      "@repo/types/*": ["packages/types/*"],
+      "@repo/config/*": ["packages/config/*"],
+      "@repo/auth/*": ["packages/auth/*"],
+      "@repo/licenses/*": ["packages/licenses/*"],
+      "@repo/database/*": ["packages/database/*"]
+    }
+  }
+}
